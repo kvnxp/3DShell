@@ -408,6 +408,21 @@ namespace GUI {
                 C2D::Text(text_x, text_y, 0.4f, cfg.dark_theme? WHITE : BLACK, button_texts[index]);
             }
         }
+
+        /* A staged copy/move needs a paste target outside the modal panel:
+         * show Paste below the grid so the user can navigate first. */
+        if (GUI::ActionsPanel::HasStaged()) {
+            float paste_x = grid_x;
+            float paste_y = grid_y + 2 * (button_height + margin);
+            float paste_w = 2 * button_width + margin;
+
+            C2D::Rect(paste_x, paste_y, paste_w, button_height, cfg.dark_theme? SELECTOR_COLOUR_DARK : SELECTOR_COLOUR_LIGHT);
+
+            const char *paste_text = "Paste";
+            float paste_tw = 0.0f, paste_th = 0.0f;
+            C2D::GetTextSize(0.4f, &paste_tw, &paste_th, paste_text);
+            C2D::Text(paste_x + (paste_w - paste_tw) / 2, paste_y + (button_height - paste_th) / 2, 0.4f, cfg.dark_theme? WHITE : BLACK, paste_text);
+        }
     }
 
     void FileExplorerScreen::DrawTop() {
@@ -860,6 +875,20 @@ namespace GUI {
                 }
             }
         }
+
+        if (GUI::ActionsPanel::HasStaged()) {
+            float paste_x = grid_x;
+            float paste_y = grid_y + 2 * (button_height + margin);
+            float paste_w = 2 * button_width + margin;
+
+            if (Touch::Rect(paste_x, paste_y, paste_x + paste_w, paste_y + button_height)) {
+                GUI::ActionsPanel::PasteStaged(&item_);
+                RefreshListing();
+                SetBrowserStart();
+                RecalcStorageSize(&item_);
+                return;
+            }
+        }
     }
 
     void FileExplorerScreen::OnTouch(const touchPosition &touch, bool down) {
@@ -885,8 +914,7 @@ namespace GUI {
                 settings_panel_->OnTouch(touch, down);
         }
         else if (actions_panel_) {
-            if (down)
-                actions_panel_->OnTouch(touch, down);
+            actions_panel_->OnTouch(touch, down);
         }
     }
 

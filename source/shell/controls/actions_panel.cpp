@@ -25,6 +25,47 @@ namespace GUI {
 static bool copy = false;
 static bool move = false;
 
+/* Pastes (or moves) the staged entries into cfg.cwd. */
+static void PasteStagedEntries(MenuItem *item, bool is_move) {
+    if ((item->checked_count > 1) && (item->checked_cwd.compare(cfg.cwd) != 0)) {
+        std::vector<FS_DirectoryEntry> entries;
+        if (R_FAILED(FS::GetDirList(item->checked_cwd.data(), entries)))
+            return;
+        for (u32 i = 0; i < item->checked_copy.size(); i++) {
+            if (i >= entries.size())
+                break;
+            if (item->checked_copy.at(i)) {
+                FS::Copy(&entries[i], item->checked_cwd);
+                if (R_FAILED(is_move ? FS::Move() : FS::Paste())) {
+                    FS::GetDirList(cfg.cwd, item->entries);
+                    ResetCheckbox(item);
+                    return;
+                }
+            }
+        }
+        FS::GetDirList(cfg.cwd, item->entries);
+        ResetCheckbox(item);
+        return;
+    }
+
+    if (R_FAILED(is_move ? FS::Move() : FS::Paste()))
+        return;
+
+    FS::GetDirList(cfg.cwd, item->entries);
+    ResetCheckbox(item);
+}
+
+bool ActionsPanel::HasStaged() {
+    return copy || move;
+}
+
+void ActionsPanel::PasteStaged(MenuItem *item) {
+    bool is_move = move;
+    copy = false;
+    move = false;
+    PasteStagedEntries(item, is_move);
+}
+
 ActionsPanel::ActionsPanel(FileExplorerScreen *owner, MenuItem *item) 
     : owner_(owner), item_(item) {}
 
@@ -120,7 +161,12 @@ void ActionsPanel::OnKeyDown(u32 k_down) {
 }
 
 void ActionsPanel::OnTouch(const touchPosition &touch, bool down) {
-    if (!down)
+    /* Touch events are level-based (every frame while held): fire once
+     * per press, not per frame. */
+    bool pressed = down && !touching_;
+    touching_ = down;
+
+    if (!pressed)
         return;
 
     // Grid layout: 3 columns x 3 rows
@@ -207,31 +253,7 @@ void ActionsPanel::PerformAction(Action action) {
                 copy = true;
             } else {
                 // Second press: paste the staged entries here.
-                if ((item_->checked_count > 1) && (item_->checked_cwd.compare(cfg.cwd) != 0)) {
-                    Result ret = 0;
-                    std::vector<FS_DirectoryEntry> entries;
-                    if (R_FAILED(ret = FS::GetDirList(item_->checked_cwd.data(), entries)))
-                        return;
-                    for (u32 i = 0; i < item_->checked_copy.size(); i++) {
-                        if (i >= entries.size())
-                            break;
-                        if (item_->checked_copy.at(i)) {
-                            FS::Copy(&entries[i], item_->checked_cwd);
-                            if (R_FAILED(FS::Paste())) {
-                                FS::GetDirList(cfg.cwd, item_->entries);
-                                ResetCheckbox(item_);
-                                break;
-                            }
-                        }
-                    }
-                    FS::GetDirList(cfg.cwd, item_->entries);
-                    ResetCheckbox(item_);
-                } else {
-                    if (R_SUCCEEDED(FS::Paste())) {
-                        FS::GetDirList(cfg.cwd, item_->entries);
-                        ResetCheckbox(item_);
-                    }
-                }
+                PasteStagedEntries(item_, false);
                 copy = false;
                 if (ListingChanged)
                     ListingChanged();
@@ -257,29 +279,7 @@ void ActionsPanel::PerformAction(Action action) {
                 move = true;
             } else {
                 // Second press: move the staged entries here.
-                if ((item_->checked_count > 1) && (item_->checked_cwd.compare(cfg.cwd) != 0)) {
-                    Result ret = 0;
-                    std::vector<FS_DirectoryEntry> entries;
-                    if (R_FAILED(ret = FS::GetDirList(item_->checked_cwd.data(), entries)))
-                        return;
-                    for (u32 i = 0; i < item_->checked_copy.size(); i++) {
-                        if (i >= entries.size())
-                            break;
-                        if (item_->checked_copy.at(i)) {
-                            FS::Copy(&entries[i], item_->checked_cwd);
-                            if (R_FAILED(FS::Move())) {
-                                FS::GetDirList(cfg.cwd, item_->entries);
-                                ResetCheckbox(item_);
-                                break;
-                            }
-                        }
-                    }
-                    FS::GetDirList(cfg.cwd, item_->entries);
-                    ResetCheckbox(item_);
-                } else if (R_SUCCEEDED(FS::Move())) {
-                    FS::GetDirList(cfg.cwd, item_->entries);
-                    ResetCheckbox(item_);
-                }
+                PasteStagedEntries(item_, true);
                 move = false;
                 if (ListingChanged)
                     ListingChanged();

@@ -22,6 +22,9 @@ public:
     void OnFrame(u64 delta_time) override;
     void OnTouch(const touchPosition &touch, bool down) override;
 
+    static bool HasStaged();
+    static void PasteStaged(MenuItem *item);
+
 private:
     enum Action {
         NEW_FILE,
@@ -41,6 +44,7 @@ private:
     FileExplorerScreen *owner_;
     MenuItem *item_;
     int selection_ = 0;
+    bool touching_ = false;
     static const int sel_dist = 40;
 };
 
