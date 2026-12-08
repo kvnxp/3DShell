@@ -113,8 +113,14 @@ void TaskManagerPanel::OnKeyDown(u32 k_down) {
 }
 
 void TaskManagerPanel::OnTouch(const touchPosition &touch, bool down) {
-    if (!down) return;
-    
+    /* Touch events are level-based (every frame while held): fire once
+     * per press, not per frame. */
+    bool pressed = down && !touching_;
+    touching_ = down;
+
+    if (!pressed)
+        return;
+
     // Check if touch is in the list area
     float panel_x = 20;
     float panel_y = 20;

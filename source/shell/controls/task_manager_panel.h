@@ -26,6 +26,7 @@ private:
 
     std::vector<AppInfo> apps_;
     int selection_ = 0;
+    bool touching_ = false;
     static const int item_height = 25;
     static constexpr float icon_size = 16.0f;
 
