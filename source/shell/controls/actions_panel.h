@@ -29,7 +29,7 @@ private:
         PROPERTIES,
         RENAME,
         COPY,
-        PASTE,
+        CANCEL,
         MOVE,
         DELETE_ACTION,
         REFRESH,
@@ -37,13 +37,10 @@ private:
     };
 
     void PerformAction(Action action);
-    void ShowMoreOptions();
-    void HideMoreOptions();
 
     FileExplorerScreen *owner_;
     MenuItem *item_;
     int selection_ = 0;
-    bool more_options_shown_ = false;
     static const int sel_dist = 40;
 };
 

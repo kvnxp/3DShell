@@ -72,8 +72,8 @@ void ActionsPanel::Draw() {
             case PROPERTIES: label = "Properties"; break;
             case RENAME: label = "Rename"; break;
             case COPY: label = copy ? "Paste" : "Copy"; break;
-            case PASTE: label = move ? "Paste" : "Move"; break;
-            case MOVE: label = "Move"; break;
+            case CANCEL: label = "Cancel"; break;
+            case MOVE: label = move ? "Paste" : "Move"; break;
             case DELETE_ACTION: label = "Delete"; break;
             case REFRESH: label = "Refresh"; break;
         }
@@ -103,20 +103,20 @@ void ActionsPanel::OnKeyDown(u32 k_down) {
     int row = selection_ / 3;
     int col = selection_ % 3;
     
-    if (k_down & KEY_DUP) {
-        if (row > 0) selection_ -= 3;
-    } else if (k_down & KEY_DDOWN) {
-        if (row < 2 && selection_ + 3 < COUNT) selection_ += 3;
-    } else if (k_down & KEY_DLEFT) {
-        if (col > 0) selection_--;
-    } else if (k_down & KEY_DRIGHT) {
-        if (col < 2 && selection_ + 1 < COUNT) selection_++;
-    }
+        if (k_down & KEY_UP) {
+            if (row > 0) selection_ -= 3;
+        } else if (k_down & KEY_DOWN) {
+            if (row < 2 && selection_ + 3 < COUNT) selection_ += 3;
+        } else if (k_down & KEY_LEFT) {
+            if (col > 0) selection_--;
+        } else if (k_down & KEY_RIGHT) {
+            if (col < 2 && selection_ + 1 < COUNT) selection_++;
+        }
 
-    if (k_down & KEY_A)
-        PerformAction(static_cast<Action>(selection_));
-    else if (k_down & KEY_B)
-        Close();
+        if (k_down & KEY_A)
+            PerformAction(static_cast<Action>(selection_));
+        else if ((k_down & KEY_B) || (k_down & KEY_X))
+            Close();
 }
 
 void ActionsPanel::OnTouch(const touchPosition &touch, bool down) {
@@ -178,15 +178,15 @@ void ActionsPanel::PerformAction(Action action) {
         }
 
         case PROPERTIES: {
-            UI::ScreenManager::Instance().Push(std::make_unique<PropertiesScreen>(owner_, item_));
+            owner_->OpenDialog(std::make_unique<PropertiesScreen>(owner_, item_));
             break;
         }
 
         case RENAME: {
-            const std::u16string entry_name_utf16 = reinterpret_cast<const char16_t *>(item_->entries[item_->selected].name);
-            const std::string filename = std::wstring_convert<std::codecvt_utf8_utf16<char16_t>, char16_t>{}.to_bytes(entry_name_utf16.data());
+            if (item_->entries.empty() || (item_->selected >= static_cast<int>(item_->entries.size())))
+                break;
 
-            std::string new_name = OSK::GetText(filename, "Enter new name");
+            std::string new_name = OSK::GetText(owner_->EntryNameUtf8(), "Enter new name");
             if (!new_name.empty()) {
                 if (R_SUCCEEDED(FS::Rename(&item_->entries[item_->selected], new_name.c_str()))) {
                     if (ListingChanged)
@@ -198,21 +198,23 @@ void ActionsPanel::PerformAction(Action action) {
 
         case COPY: {
             if (!copy) {
-                // First press: copy
-                if ((item_->checked_count >= 1) && (item_->checked_cwd.compare(cfg.cwd) != 0))
-                    ResetCheckbox(item_);
-                if (item_->checked_count <= 1)
-                    FS::Copy(&item_->entries[item_->selected], cfg.cwd);
+                // First press: stage the selection; paste happens elsewhere.
+                move = false;
+                if (item_->checked_count <= 1) {
+                    if (!item_->entries.empty() && (item_->selected < static_cast<int>(item_->entries.size())))
+                        FS::Copy(&item_->entries[item_->selected], cfg.cwd);
+                }
                 copy = true;
             } else {
-                // Second press: paste
+                // Second press: paste the staged entries here.
                 if ((item_->checked_count > 1) && (item_->checked_cwd.compare(cfg.cwd) != 0)) {
-                    // Handle multiple paste
                     Result ret = 0;
                     std::vector<FS_DirectoryEntry> entries;
                     if (R_FAILED(ret = FS::GetDirList(item_->checked_cwd.data(), entries)))
                         return;
                     for (u32 i = 0; i < item_->checked_copy.size(); i++) {
+                        if (i >= entries.size())
+                            break;
                         if (item_->checked_copy.at(i)) {
                             FS::Copy(&entries[i], item_->checked_cwd);
                             if (R_FAILED(FS::Paste())) {
@@ -230,7 +232,6 @@ void ActionsPanel::PerformAction(Action action) {
                         ResetCheckbox(item_);
                     }
                 }
-                RecalcStorageSize(item_);
                 copy = false;
                 if (ListingChanged)
                     ListingChanged();
@@ -238,60 +239,32 @@ void ActionsPanel::PerformAction(Action action) {
             break;
         }
 
-        case PASTE: {
-            if (!move) {
-                // First press: move
-                if ((item_->checked_count >= 1) && (item_->checked_cwd.compare(cfg.cwd) != 0))
-                    ResetCheckbox(item_);
-                if (item_->checked_count <= 1)
-                    FS::Copy(&item_->entries[item_->selected], cfg.cwd);
-                move = true;
-            } else {
-                // Second press: paste move
-                if ((item_->checked_count > 1) && (item_->checked_cwd.compare(cfg.cwd) != 0)) {
-                    // Handle multiple move
-                    Result ret = 0;
-                    std::vector<FS_DirectoryEntry> entries;
-                    if (R_FAILED(ret = FS::GetDirList(item_->checked_cwd.data(), entries)))
-                        return;
-                    for (u32 i = 0; i < item_->checked_copy.size(); i++) {
-                        if (item_->checked_copy.at(i)) {
-                            FS::Copy(&entries[i], item_->checked_cwd);
-                            if (R_FAILED(FS::Move())) {
-                                FS::GetDirList(cfg.cwd, item_->entries);
-                                ResetCheckbox(item_);
-                                break;
-                            }
-                        }
-                    }
-                    FS::GetDirList(cfg.cwd, item_->entries);
-                    ResetCheckbox(item_);
-                } else if (R_SUCCEEDED(FS::Move())) {
-                    FS::GetDirList(cfg.cwd, item_->entries);
-                    ResetCheckbox(item_);
-                }
-                move = false;
-                if (ListingChanged)
-                    ListingChanged();
-            }
+        case CANCEL: {
+            // Drop any staged copy/move.
+            copy = false;
+            move = false;
             break;
         }
 
         case MOVE: {
-            // Same as PASTE for now
             if (!move) {
-                if ((item_->checked_count >= 1) && (item_->checked_cwd.compare(cfg.cwd) != 0))
-                    ResetCheckbox(item_);
-                if (item_->checked_count <= 1)
-                    FS::Copy(&item_->entries[item_->selected], cfg.cwd);
+                // First press: stage the selection; the move completes elsewhere.
+                copy = false;
+                if (item_->checked_count <= 1) {
+                    if (!item_->entries.empty() && (item_->selected < static_cast<int>(item_->entries.size())))
+                        FS::Copy(&item_->entries[item_->selected], cfg.cwd);
+                }
                 move = true;
             } else {
+                // Second press: move the staged entries here.
                 if ((item_->checked_count > 1) && (item_->checked_cwd.compare(cfg.cwd) != 0)) {
                     Result ret = 0;
                     std::vector<FS_DirectoryEntry> entries;
                     if (R_FAILED(ret = FS::GetDirList(item_->checked_cwd.data(), entries)))
                         return;
                     for (u32 i = 0; i < item_->checked_copy.size(); i++) {
+                        if (i >= entries.size())
+                            break;
                         if (item_->checked_copy.at(i)) {
                             FS::Copy(&entries[i], item_->checked_cwd);
                             if (R_FAILED(FS::Move())) {
@@ -315,7 +288,7 @@ void ActionsPanel::PerformAction(Action action) {
         }
 
         case DELETE_ACTION: {
-            UI::ScreenManager::Instance().Push(std::make_unique<DeleteScreen>(owner_, item_));
+            owner_->OpenDialog(std::make_unique<DeleteScreen>(owner_, item_));
             break;
         }
 
@@ -328,14 +301,6 @@ void ActionsPanel::PerformAction(Action action) {
         default:
             break;
     }
-}
-
-void ActionsPanel::ShowMoreOptions() {
-    more_options_shown_ = true;
-}
-
-void ActionsPanel::HideMoreOptions() {
-    more_options_shown_ = false;
 }
 
 }

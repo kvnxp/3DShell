@@ -140,7 +140,8 @@ namespace GUI {
          * re-list if the file filter was toggled while we were away. */
         if (dialog_open_ && UI::ScreenManager::Instance().IsCurrent(this)) {
             dialog_open_ = false;
-            touch_bar_.SetSection(TouchBar::SECTION_BROWSER);
+            touch_bar_.SetSection(actions_panel_ ? TouchBar::SECTION_ACTIONS :
+                                  settings_panel_ ? TouchBar::SECTION_SETTINGS : TouchBar::SECTION_BROWSER);
             if (pushed_filter_ != cfg.filter)
                 RefreshListing();
             SetBrowserStart();
@@ -212,6 +213,9 @@ namespace GUI {
     }
 
     std::string FileExplorerScreen::EntryNameUtf8() {
+        if (item_.entries.empty() || (item_.selected >= static_cast<int>(item_.entries.size())))
+            return std::string();
+
         return SafeUtf16ToUtf8(reinterpret_cast<const char16_t *>(item_.entries[item_.selected].name),
             u16len(item_.entries[item_.selected].name));
     }
@@ -569,6 +573,7 @@ namespace GUI {
         actions_panel_->ListingChanged = [this]() {
             RefreshListing();
             SetBrowserStart();
+            RecalcStorageSize(&item_);
         };
         UI::ScreenManager::Instance().WindowOpened();
         touch_bar_.SetSection(TouchBar::SECTION_ACTIONS);
@@ -774,7 +779,7 @@ namespace GUI {
 
             if (R_SUCCEEDED(FS::ChangeDirPrev(item_.entries, cfg.filter))) {
                 // Make a copy before resizing our vector.
-                if (item_.checked_count > 1)
+                if ((item_.checked_count > 1) && (item_.checked_copy.empty()))
                     item_.checked_copy = item_.checked;
 
                 item_.checked.resize(item_.entries.size());
@@ -802,8 +807,10 @@ namespace GUI {
                 ResetCheckbox(&item_);
 
             item_.checked_cwd = cfg.cwd;
-            item_.checked.at(item_.selected) = !item_.checked.at(item_.selected);
-            item_.checked_count = std::count(item_.checked.begin(), item_.checked.end(), true);
+            if (item_.selected < static_cast<int>(item_.checked.size())) {
+                item_.checked.at(item_.selected) = !item_.checked.at(item_.selected);
+                item_.checked_count = std::count(item_.checked.begin(), item_.checked.end(), true);
+            }
         }
         else if (k_down & KEY_X) {
             PushOptions();

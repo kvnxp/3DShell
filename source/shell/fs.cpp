@@ -451,6 +451,12 @@ namespace FS {
         Result ret = 0;
         std::u16string path = std::wstring_convert<std::codecvt_utf8_utf16<char16_t>, char16_t>{}.from_bytes(cfg.cwd.data());
         path.append(fs_copy_entry.copy_filename);
+
+        if ((src_archive == archive) && (path.compare(fs_copy_entry.copy_path) == 0)) {
+            Log::Error("Paste: source and destination are the same\n");
+            FS::ClearFSCopyEntry();
+            return -1;
+        }
         
         if (fs_copy_entry.is_dir) // Copy folder recursively
             ret = FS::CopyDir(fs_copy_entry.copy_path, path);
@@ -465,6 +471,12 @@ namespace FS {
         Result ret = 0;
         std::u16string path = std::wstring_convert<std::codecvt_utf8_utf16<char16_t>, char16_t>{}.from_bytes(cfg.cwd.data());
         path.append(fs_copy_entry.copy_filename);
+
+        if ((src_archive == archive) && (path.compare(fs_copy_entry.copy_path) == 0)) {
+            Log::Error("Move: source and destination are the same\n");
+            FS::ClearFSCopyEntry();
+            return -1;
+        }
         
         if (fs_copy_entry.is_dir) {
             if (R_FAILED(ret = FSUSER_RenameDirectory(src_archive, fsMakePath(PATH_UTF16, fs_copy_entry.copy_path.c_str()), archive, fsMakePath(PATH_UTF16, path.c_str())))) {

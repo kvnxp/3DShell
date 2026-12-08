@@ -32,6 +32,9 @@ public:
     void OnKeyHeld(u32 k_held) override;
     void OnTouch(const touchPosition &touch, bool down) override;
 
+    std::string EntryNameUtf8();
+    void OpenDialog(std::unique_ptr<UI::Screen> screen);
+
 private:
     typedef struct BrowserAnchor {
         std::string cwd;
@@ -43,7 +46,6 @@ private:
     std::string SafeUtf16ToUtf8(const char16_t *src, std::size_t len);
     std::u16string ToUtf16Path(const std::string &path);
     std::string FitText(const std::string &text, float size, float max_width);
-    std::string EntryNameUtf8();
 
     void PushNavAnchor();
     bool PeekNavAnchor(const std::string &cwd);
@@ -61,7 +63,6 @@ private:
     void RefreshListing();
     void PushOptions();
     void PushSettings();
-    void OpenDialog(std::unique_ptr<UI::Screen> screen);
     void OpenDrawer();
     void CloseDrawer();
 

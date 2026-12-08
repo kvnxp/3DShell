@@ -15,6 +15,8 @@ namespace Options {
 
         if ((item->checked_count > 1) && (!item->checked_cwd.compare(cfg.cwd))) {
             for (u32 i = 0; i < item->checked.size(); i++) {
+                if (i >= item->entries.size())
+                    break;
                 if (item->checked.at(i)) {
                     if (R_FAILED(ret = FS::Delete(&item->entries[i]))) {
                         FS::GetDirList(cfg.cwd, item->entries);
@@ -24,7 +26,7 @@ namespace Options {
                 }
             }
         }
-        else
+        else if (!item->entries.empty() && (item->selected < static_cast<int>(item->entries.size())))
             ret = FS::Delete(&item->entries[item->selected]);
 
         if (R_SUCCEEDED(ret)) {
