@@ -720,13 +720,24 @@ namespace GUI {
         }
 
         if (k_down & KEY_DLEFT) {
-            item_.selected = 0;
-            start_ = 0;
+            int count = static_cast<int>(item_.entries.size());
+            if (count > 0) {
+                item_.selected = (item_.selected - static_cast<int>(max_entries)) < 0
+                                     ? 0
+                                     : (item_.selected - static_cast<int>(max_entries));
+                if (item_.selected < start_)
+                    start_ = item_.selected;
+            }
         }
         else if (k_down & KEY_DRIGHT) {
-            item_.selected = item_.entries.size() - 1;
-            if ((item_.entries.size() - 1) > max_entries)
-                start_ = size - (max_entries - 1);
+            int count = static_cast<int>(item_.entries.size());
+            if (count > 0) {
+                item_.selected += static_cast<int>(max_entries);
+                if (item_.selected >= count)
+                    item_.selected = count - 1;
+                if (item_.selected > (start_ + static_cast<int>(max_entries) - 1))
+                    start_ = item_.selected - (static_cast<int>(max_entries) - 1);
+            }
         }
 
         if (k_down & KEY_A) {
