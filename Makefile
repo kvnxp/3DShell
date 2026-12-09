@@ -222,7 +222,17 @@ rom:
 	$(MAKEROM) -f cia -o "$(TARGET).cia" -target t -exefslogo $(MAKEROM_ARGS)	
 
 send: all
-	$(3DSLINK) -a $(3DSLINK_ADDR) "$(TARGET).3dsx"
+	@for i in 1 2 3; do \
+		echo "Attempt $$i/3..."; \
+		if ./3dslink.sh "$(CURDIR)/$(TARGET).3dsx"; then \
+			echo "Send successful!"; \
+			exit 0; \
+		fi; \
+		echo "Attempt $$i failed, retrying..."; \
+		sleep 1; \
+	done; \
+	echo "Send failed after 3 attempts"; \
+	exit 1
 
 $(BUILD):
 	@mkdir -p $@
